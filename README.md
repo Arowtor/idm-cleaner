@@ -31,9 +31,14 @@
 
 ## دانلود و اجرا
 
-آخرین نسخه را از بخش [**Releases**](../../releases) دانلود کنید (`IdmCleaner.exe`).
+از بخش [**Releases**](../../releases) یکی از دو نسخه زیر را دانلود کنید:
 
-- نیازمندی: ویندوز ۱۰/۱۱ نسخه ۶۴ بیت. فایل اجرایی self-contained است و نیازی به نصب .NET ندارد — فقط کافی است آن را اجرا کنید.
+| نسخه | فایل | حجم | توضیح |
+|---|---|---|---|
+| **سبک (Light)** | `IdmCleaner-light.exe` | حدود ۰٫۳MB | نیازمند نصب [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) روی سیستم (ویندوز به‌صورت پیش‌فرض فقط .NET Framework 4.8 دارد که متفاوت است). اگر این ران‌تایم را دارید همین نسخه کافی است. |
+| **کامل (Full)** | `IdmCleaner-v1.0.0-full.zip` | حدود ۶۱MB (پس از استخراج ~۱۴۶MB) | نسخه self-contained: کل ران‌تایم .NET داخل فایل است و **نیازی به نصب هیچ چیزی نیست**؛ کافی است از حالت zip دربیاورید و `IdmCleaner.exe` را اجرا کنید. |
+
+- نیازمندی مشترک: ویندوز ۱۰/۱۱ نسخه ۶۴ بیت.
 - هنگام اولین اجرا روی «شروع بررسی» کلیک کنید (یا اگر اسکن خودکار روشن است صبر کنید اسکن تمام شود)، نتیجه را در جدول ببینید، تیک‌های لازم را بزنید و عملیات موردنظر را انجام دهید.
 
 ## حالت خودکار هوشمند چطور کار می‌کند؟
@@ -83,6 +88,6 @@ screenshots/         تصاویر محیط برنامه
 
 **IDM Cleaner** is a Windows utility that reconciles Internet Download Manager's download list with the files actually on disk. It reads IDM's folders (main + per-category) from the registry, scans them Everything-style (parallel name indexing, or the Everything `es.exe` index when available), decodes each entry's stored final path (`EncLNFSW`), and classifies entries as Found / Found-elsewhere (path fixable) / Suspicious / NotFound. It can safely remove stale list entries, repair stored paths, manually confirm suspicious entries, and organize IDM's `DwnlData` temp folder — always with `.reg` backups, IDM closed during writes, and a one-click smart automation mode. A built-in Persian guide (F1) and tooltips explain every control.
 
-Download the single-file exe from [Releases](../../releases). No installation required; Windows 10/11 x64. The UI defaults to English, with Persian selectable in-app (Language dropdown; applied after a restart).
+Download from [Releases](../../releases): `IdmCleaner-light.exe` (~0.3 MB, requires the .NET 8 Desktop Runtime) or `IdmCleaner-v1.0.0-full.zip` (~61 MB, self-contained — extract and run, nothing to install). Windows 10/11 x64. The UI defaults to English, with Persian selectable in-app (Language dropdown; applied after a restart).
 
 </div>

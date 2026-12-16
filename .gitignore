@@ -1,6 +1,8 @@
 **/bin/
 **/obj/
 dist/
+dist-light/
+release-assets/
 backups/
 backups-test-fix/
 settings.json
