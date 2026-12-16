@@ -1,6 +1,30 @@
 using System.Diagnostics;
 using IdmCleaner.Core;
 
+if (args.Contains("comtest"))
+{
+    var store0 = new RegistryStore();
+    var before = store0.ReadEntries(statusFilter: null).Select(e => e.Id).ToHashSet();
+    Console.WriteLine($"entries before: {before.Count}");
+    var sender = new IdmLinkSender();
+    var link = new CollectedLink("https://example.com/idm-cleaner-spike.txt");
+    var result = sender.Send(link, @"D:\Downloads\Programs", "idm-cleaner-spike.txt", addOnly: true);
+    Console.WriteLine($"send success={result.Success} usedCom={result.UsedCom} error={result.Error} comError={sender.LastComError}");
+    string? foundId = null;
+    for (int i = 0; i < 15 && foundId == null; i++)
+    {
+        await Task.Delay(1000);
+        var now = store0.ReadEntries(statusFilter: null);
+        var hit = now.Where(e => !before.Contains(e.Id)).OrderByDescending(e => long.Parse(e.Id)).FirstOrDefault()
+            ?? now.FirstOrDefault(e => (e.LocalFileName ?? "").Contains("idm-cleaner-spike", StringComparison.OrdinalIgnoreCase));
+        if (hit != null) foundId = hit.Id;
+    }
+    Console.WriteLine(foundId != null
+        ? $"SPIKE RESULT: COM/CLI accepted the link, new entry id={foundId} (cleanup needed)"
+        : "SPIKE RESULT: link was NOT added to IDM list within 15s");
+    return;
+}
+
 var store = new RegistryStore();
 var folders = store.GetScanFolders();
 Console.WriteLine($"IDM folders ({folders.Count}):");

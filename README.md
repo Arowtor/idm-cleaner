@@ -22,6 +22,11 @@
 - **حالت خودکار هوشمند**: اسکن خودکار هنگام باز شدن + دکمه اجرای خودکار که اصلاح مسیرهای مطمئن و پاک‌سازی پوشه موقت امن را یکجا انجام می‌دهد. حذف خودکار ناموجودها گزینه‌ای جدا و پیش‌فرض خاموش است. مشکوک‌ها هیچ‌وقت خودکار دست نمی‌خورند.
 - گزینه‌های قابل تنظیم (ذخیره در `settings.json`): اسکن خودکار، شامل همه درایوها، اصلاح خودکار مسیرها، پاک‌سازی خودکار موقت، حذف خودکار ناموجودها.
 - **زبان رابط کاربری**: انگلیسی (پیش‌فرض) و فارسی — انتخاب از کمبوی `Language` بالای برنامه؛ انتخاب ذخیره می‌شود و با یک بار Restart برنامه اعمال می‌شود. راهنمای داخلی (F1) و تول‌تیپ‌ها هم به هر دو زبان‌اند.
+- **بکاپ کامل تک‌فایلی و ریستور** (`.idmbak`): Export کامل رجیستری IDM + فایل‌های دیتای IDM + مانیفست مرتب‌شده همه دانلودها (اسم فایل + مسیر + لینک دانلود + صفحه مبدأ + حجم + تاریخ) + لینک‌ها و پسوردها داخل **یک فایل**؛ ریستور از همان یک فایل (با بکاپ ایمنی خودکار از وضعیت فعلی). پسورد بکاپ **اختیاری** است (AES-GCM وقتی تعیین شود، وگرنه بدون رمز).
+- **فایل جدا‌ی لینک‌ها و پسوردها** (`.idmlinks`): لینک‌ها گروه‌بندی‌شده بر اساس سایت + پسورد هر دانلود و لیست پسورد آرشیوها (رمزنگاری اختیاری با پسورد بکاپ)؛ قابل واردکردن مستقل به برنامه.
+- **گاوصندوق محلی پسورد آرشیو** (رمزنگاری DPAPI ویندوز) داخل برنامه.
+- **ارسال لینک به IDM از داخل برنامه** (پیست/درگ‌ودراپ/ایمپورت متنی، شناسایی و حذف تکراری لینک‌ها، افزودن به صف یا دانلود فوری از طریق COM رسمی IDM با خط فرمان به‌عنوان پشتیبان).
+- **دسته‌ها و صف واقعی داخل IDM**: انتقال رکوردهای انتخاب‌شده به دسته‌های IDM (و ساخت دسته سفارشی جدید با نام/پوشه/پسوند)، جلو بردن رکوردها در صف IDM (اولویت) و حذف از صف — تغییرات مستقیم در ساختارهای خود IDM با بکاپ.
 - **راهنمای داخلی فارسی** (دکمه «راهنما» یا کلید F1) و **ToolTip** روی همه کنترل‌ها.
 - خروجی CSV از نتیجه بررسی.
 
@@ -100,6 +105,6 @@ The authors and contributors accept **no liability** for any problem, damage, or
 
 **IDM Cleaner** is a Windows utility that reconciles Internet Download Manager's download list with the files actually on disk. It reads IDM's folders (main + per-category) from the registry, scans them Everything-style (parallel name indexing, or the Everything `es.exe` index when available), decodes each entry's stored final path (`EncLNFSW`), and classifies entries as Found / Found-elsewhere (path fixable) / Suspicious / NotFound. It can safely remove stale list entries, repair stored paths, manually confirm suspicious entries, and organize IDM's `DwnlData` temp folder — always with `.reg` backups, IDM closed during writes, and a one-click smart automation mode. A built-in Persian guide (F1) and tooltips explain every control.
 
-Download from [Releases](../../releases): `IdmCleaner-light.exe` (~0.3 MB, requires the .NET 8 Desktop Runtime) or `IdmCleaner-v1.0.0-full.zip` (~61 MB, self-contained — extract and run, nothing to install). Windows 10/11 x64. The UI defaults to English, with Persian selectable in-app (Language dropdown; applied after a restart).
+Download from [Releases](../../releases): `IdmCleaner-light.exe` (~0.3 MB, requires the .NET 8 Desktop Runtime) or `IdmCleaner-v1.0.0-full.zip` (~61 MB, self-contained — extract and run, nothing to install). Windows 10/11 x64. The UI defaults to English, with Persian selectable in-app (Language dropdown; applied after a restart). Also included: single-file full backup/restore (.idmbak, optional passphrase), a separate links+passwords file (.idmlinks), a local DPAPI password vault, sending links to IDM (COM/CLI), and real in-IDM category + queue-priority management via the registry — always with backups.
 
 </div>

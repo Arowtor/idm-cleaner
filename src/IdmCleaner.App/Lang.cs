@@ -175,6 +175,59 @@ internal static class Lang
         ["reason_found_size"] = "Found (exact size match)",
         ["reason_found_size_many"] = "Found (exact size match; {0} same-name files)",
         ["reason_found_nameonly"] = "Found (record size unknown; matched by name)",
+        ["no_selection"] = "Nothing selected. Tick rows first.",
+        ["tip_backup_btn"] = "Full backup/restore (.idmbak), separate links+passwords file, local password vault, and sending links to IDM.",
+        ["tip_category_combo"] = "IDM categories (from IDM itself). Assign ticked entries to the selected category — they then appear under it inside IDM.",
+        ["tip_assign_cat"] = "Move ticked entries to the selected IDM category (with backup; IDM closed during the move).",
+        ["tip_new_cat"] = "Create a new category inside IDM (name + folder + extensions).",
+        ["tip_prio_high"] = "Move ticked entries to the FRONT of IDM's queue so they download first when the queue runs. Priority only applies in queue mode.",
+        ["tip_remove_queue"] = "Remove ticked entries from IDM's queue.",
+        ["cat_confirm_fmt"] = "Move {0} entries to IDM category \"{1}\"?\nA backup is taken first and IDM will be closed during the move.",
+        ["btn_backup_links"] = "Backup / Restore / Links",
+        ["tab_backup"] = "Backup & Restore",
+        ["tab_links"] = "Links & Passwords",
+        ["bk_pass_enable"] = "Backup passphrase (optional)",
+        ["bk_include_temp"] = "Include temp parts (DwnlData) — can be many GB",
+        ["bk_include_data"] = "Include IDM data files",
+        ["bk_create_btn"] = "Create full backup (.idmbak)",
+        ["bk_done_backup"] = "Backup created:\n{0}\nEntries: {1} | Passwords encrypted: {2}",
+        ["bk_select_backup"] = "Select backup file (.idmbak)",
+        ["bk_inspect_fmt"] = "Created: {0}\nEntries: {1} | Passwords encrypted: {2} | Temp included: {3}",
+        ["bk_restore_btn"] = "Restore this backup into IDM",
+        ["bk_wrong_pass"] = "Wrong passphrase or corrupted backup. Nothing was changed.",
+        ["bk_restore_done"] = "Restore finished:\n• Entries: {0}\n• Data files restored: {1}\n• Archive passwords imported: {2}\n\nSafety backup of previous state:\n{3}",
+        ["bk_prebackup_failed"] = "Safety backup of the current state failed; restore aborted:\n{0}",
+        ["bk_need_file"] = "Select a backup file first.",
+        ["bk_pass_required"] = "This backup is password-protected. Enter its passphrase.",
+        ["links_hint"] = "Paste links here (one per line or any text), or drop a .txt file (or an .idmlinks file) onto this window:",
+        ["btn_parse"] = "Parse links",
+        ["btn_add_queue"] = "Add to IDM queue",
+        ["btn_download_now"] = "Download now",
+        ["btn_save_links"] = "Save links+passwords file",
+        ["btn_load_links"] = "Load links file",
+        ["links_count_fmt"] = "Links found: {0}",
+        ["links_sent_done"] = "Sent: {0} succeeded, {1} failed.",
+        ["links_pass_enable"] = "Encrypt links file with passphrase (optional):",
+        ["links_file_saved"] = "Saved:\n{0}",
+        ["links_file_loaded"] = "Loaded {0} links.",
+        ["pw_label"] = "Archive passwords (one per line, stored in the local vault):",
+        ["btn_save_pw"] = "Save passwords to vault",
+        ["pw_saved"] = "Passwords saved to the local encrypted vault.",
+        ["btn_ok"] = "OK",
+        ["btn_cancel"] = "Cancel",
+        ["cat_assign_lbl"] = "IDM category:",
+        ["cat_name_lbl"] = "Name:",
+        ["cat_folder_lbl"] = "Folder:",
+        ["cat_mask_lbl"] = "Extensions:",
+        ["btn_assign_cat"] = "Move to category",
+        ["btn_new_cat"] = "New category...",
+        ["btn_prio_high"] = "High priority (queue front)",
+        ["btn_remove_queue"] = "Remove from queue",
+        ["cat_assigned_fmt"] = "{0} entries were moved to category \"{1}\" inside IDM.",
+        ["prio_high_done"] = "{0} entries moved to the front of IDM's queue (higher priority).",
+        ["cat_created_fmt"] = "Category \"{0}\" created inside IDM (ID {1}).",
+        ["prio_remove_done"] = "{0} entries removed from IDM's queue.",
+        ["confirm_title"] = "Confirm",
         ["help_title"] = "IDM Cleaner Guide",
         ["help_text"] =
 @"IDM Cleaner Guide
@@ -232,6 +285,10 @@ IDM stores download parts in TempPath\DwnlData while downloading:
 Backup and restore
 ------------------
 Before every delete/fix, .reg files of the affected records are saved in the backups folder next to the app. To restore a record, double-click its .reg file. Operation reports are saved there too (e.g. deleted_ids.txt).
+
+Backup & Restore (Backup tab)
+------------------------------
+'Create full backup' writes ONE .idmbak file containing everything: full IDM registry export, IDM data files, a sorted manifest (file name + path + download link + referer + size + date), grouped links.txt, and the passwords vault. The backup passphrase is OPTIONAL: leave it off for a plain backup, or enable it to encrypt passwords inside the file (AES-GCM) so the backup stays portable to other machines. 'Restore' imports that single file back into IDM (it first takes its own safety backup of the current state, then closes IDM, imports, and relaunches). The Links tab can also save/import a separate links+passwords file (.idmlinks) and send links to IDM's queue; archive passwords are kept in a local DPAPI-encrypted vault.
 
 Safety notes
 ------------
@@ -397,6 +454,59 @@ Safety notes
         ["reason_found_size"] = "یافت شد (حجم دقیق هم‌خوان است)",
         ["reason_found_size_many"] = "یافت شد (حجم دقیق هم‌خوان است؛ {0} فایل هم‌نام)",
         ["reason_found_nameonly"] = "یافت شد (حجم رکورد نامشخص است؛ تطبیق با نام)",
+        ["no_selection"] = "چیزی انتخاب نشده است. اول ردیف‌ها را تیک بزنید.",
+        ["tip_backup_btn"] = "بکاپ کامل و ریستور (.idmbak)، فایل جدا‌ی لینک‌ها و پسوردها، گاوصندوق محلی پسورد و فرستادن لینک به IDM.",
+        ["tip_category_combo"] = "دسته‌های IDM (از خود IDM). رکوردهای تیک‌خورده به دسته انتخاب‌شده منتقل می‌شوند و داخل IDM زیر همان دسته دیده می‌شوند.",
+        ["tip_assign_cat"] = "انتقال رکوردهای تیک‌خورده به دسته انتخاب‌شده در IDM (با بکاپ؛ IDM حین انتقال بسته است).",
+        ["tip_new_cat"] = "ساخت یک دسته جدید داخل IDM (نام + پوشه + پسوندها).",
+        ["tip_prio_high"] = "انتقال رکوردهای تیک‌خورده به ابتدای صف IDM تا هنگام اجرای صف، اول دانلود شوند. اولویت فقط در حالت صف اثر دارد.",
+        ["tip_remove_queue"] = "حذف رکوردهای تیک‌خورده از صف IDM.",
+        ["cat_confirm_fmt"] = "{0} رکورد به دسته «{1}» در IDM منتقل شوند؟\nاول بکاپ گرفته می‌شود و IDM حین انتقال بسته می‌شود.",
+        ["btn_backup_links"] = "بکاپ / ریستور / لینک‌ها",
+        ["tab_backup"] = "بکاپ و ریستور",
+        ["tab_links"] = "لینک‌ها و پسوردها",
+        ["bk_pass_enable"] = "پسورد بکاپ (اختیاری)",
+        ["bk_include_temp"] = "شامل تکه‌های موقت (DwnlData) — ممکن است چند گیگ باشد",
+        ["bk_include_data"] = "شامل فایل‌های دیتای IDM",
+        ["bk_create_btn"] = "ساخت بکاپ کامل (.idmbak)",
+        ["bk_done_backup"] = "بکاپ ساخته شد:\n{0}\nرکوردها: {1} | پسوردها رمزنگاری‌شده: {2}",
+        ["bk_select_backup"] = "انتخاب فایل بکاپ (.idmbak)",
+        ["bk_inspect_fmt"] = "ساخته‌شده: {0}\nرکوردها: {1} | پسوردها رمزنگاری‌شده: {2} | تکه موقت شامل: {3}",
+        ["bk_restore_btn"] = "ریستور این بکاپ در IDM",
+        ["bk_wrong_pass"] = "پسورد اشتباه است یا فایل بکاپ خراب است. هیچ تغییری انجام نشد.",
+        ["bk_restore_done"] = "ریستور تمام شد:\n• رکوردها: {0}\n• فایل‌های دیتا برگردانده شد: {1}\n• پسورد آرشیو وارد شد: {2}\n\nبکاپ ایمنی وضعیت قبلی:\n{3}",
+        ["bk_prebackup_failed"] = "بکاپ ایمنی از وضعیت فعلی گرفته نشد؛ ریستور لغو شد:\n{0}",
+        ["bk_need_file"] = "اول یک فایل بکاپ انتخاب کنید.",
+        ["bk_pass_required"] = "این بکاپ پسورد دارد. پسورد بکاپ را وارد کنید.",
+        ["links_hint"] = "لینک‌ها را اینجا پیست کنید (هرکدام یک خط یا هر متنی)، یا یک فایل متنی (یا فایل لینک .idmlinks) را روی این پنجره رها کنید:",
+        ["btn_parse"] = "شناسایی لینک‌ها",
+        ["btn_add_queue"] = "افزودن به صف IDM",
+        ["btn_download_now"] = "دانلود فوری",
+        ["btn_save_links"] = "ذخیره فایل لینک‌ها و پسوردها",
+        ["btn_load_links"] = "وارد کردن فایل لینک‌ها",
+        ["links_count_fmt"] = "لینک یافت‌شده: {0}",
+        ["links_sent_done"] = "ارسال شد: {0} موفق، {1} ناموفق.",
+        ["links_pass_enable"] = "رمزنگاری فایل لینک‌ها با پسورد (اختیاری):",
+        ["links_file_saved"] = "ذخیره شد:\n{0}",
+        ["links_file_loaded"] = "{0} لینک وارد شد.",
+        ["pw_label"] = "پسوردهای آرشیو (هرکدام یک خط، در گاوصندوق محلی ذخیره می‌شود):",
+        ["btn_save_pw"] = "ذخیره پسوردها در گاوصندوق",
+        ["pw_saved"] = "پسوردها در گاوصندوق رمزنگاری‌شده محلی ذخیره شدند.",
+        ["btn_ok"] = "تأیید",
+        ["btn_cancel"] = "لغو",
+        ["cat_assign_lbl"] = "دسته IDM:",
+        ["cat_name_lbl"] = "نام:",
+        ["cat_folder_lbl"] = "پوشه:",
+        ["cat_mask_lbl"] = "پسوندها:",
+        ["btn_assign_cat"] = "انتقال به دسته",
+        ["btn_new_cat"] = "دسته جدید...",
+        ["btn_prio_high"] = "اولویت بالا (جلوی صف)",
+        ["btn_remove_queue"] = "حذف از صف",
+        ["cat_assigned_fmt"] = "{0} رکورد داخل IDM به دسته «{1}» منتقل شدند.",
+        ["prio_high_done"] = "{0} رکورد به جلوی صف IDM منتقل شدند (اولویت بالاتر).",
+        ["cat_created_fmt"] = "دسته «{0}» داخل IDM ساخته شد (شناسه {1}).",
+        ["prio_remove_done"] = "{0} رکورد از صف IDM حذف شدند.",
+        ["confirm_title"] = "تأیید",
         ["help_title"] = "راهنمای IDM Cleaner",
         ["help_text"] =
 @"راهنمای IDM Cleaner
@@ -454,6 +564,10 @@ IDM تکه‌های دانلود را موقع دانلود در TempPath\DwnlDa
 بکاپ و برگرداندن
 ---------------
 قبل از هر حذف/اصلاح، فایل‌های .reg رکوردها در پوشه backups کنار برنامه ذخیره می‌شوند. برای برگرداندن یک رکورد کافی است روی فایل .reg آن دوبار کلیک کنید. گزارش کارها هم در همان پوشه (مثلاً deleted_ids.txt) ذخیره می‌شود.
+
+بکاپ و ریستور (تب بکاپ و ریستور)
+------------------------------
+دکمه «ساخت بکاپ کامل» همه‌چیز را در **یک فایل** .idmbak می‌نویسد: Export کامل رجیستری IDM، فایل‌های دیتای IDM، مانیفست مرتب‌شده (اسم فایل + مسیر + لینک دانلود + صفحه مبدأ + حجم + تاریخ)، فایل لینک‌های گروه‌بندی‌شده و گاوصندوق پسوردها. پسورد بکاپ **اختیاری** است: خاموش یعنی بکاپ ساده، روشن یعنی پسوردها داخل فایل با AES رمز می‌شوند تا روی سیستم‌های دیگر هم قابل ریستور باشند. «ریستور» همان یک فایل را برمی‌گرداند (اول خودش از وضعیت فعلی بکاپ ایمنی می‌گیرد، IDM را می‌بندد، ایمپورت می‌کند و دوباره باز می‌کند). در تب لینک‌ها همچنین می‌توانید فایل جدا‌ی لینک‌ها و پسوردها (.idmlinks) ذخیره/وارد کنید و لینک‌ها را به صف IDM بفرستید؛ پسوردهای آرشیو در گاوصندوق محلی (DPAPI) نگه داشته می‌شوند.
 
 نکات ایمنی مهم
 -------------

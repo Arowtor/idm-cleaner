@@ -39,6 +39,9 @@ public sealed class RegistryStore
                 FileSizeBytes = ParseSize(k.GetValue("FileSize") ?? k.GetValue("FRFileSize")),
                 DateAdded = k.GetValue("dateAdded") as string,
                 CategoryId = k.GetValue("categoryID") is int ci ? ci : null,
+                Url = k.GetValue("Url0") as string,
+                Referer = k.GetValue("Referer") as string,
+                Host = k.GetValue("Host") as string,
                 ExpectedPath = DecodeExpectedPath(k.GetValue("EncLNFSW")),
             });
         }
@@ -222,6 +225,119 @@ public sealed class RegistryStore
             return plain.Contains('\\') || plain.Contains(':') ? plain : null;
         }
         catch { return null; }
+    }
+
+    // ---------- Categories (FoldersTree: name, ID, mask, pathW) ----------
+
+    public List<CategoryInfo> GetCategories()
+    {
+        var result = new List<CategoryInfo>();
+        using var tree = Registry.CurrentUser.OpenSubKey(_basePath + @"\FoldersTree");
+        if (tree == null) return result;
+        foreach (var name in tree.GetSubKeyNames())
+        {
+            using var k = tree.OpenSubKey(name);
+            if (k?.GetValue("ID") is not int id) continue;
+            result.Add(new CategoryInfo(
+                name, id,
+                NormalizeFolder(DecodePathW(k.GetValue("pathW"))),
+                k.GetValue("mask") as string));
+        }
+        result.Sort((a, b) => a.Id.CompareTo(b.Id));
+        return result;
+    }
+
+    /// <summary>Creates a custom IDM category (visible in IDM's Categories tree). Returns its ID.</summary>
+    public int CreateCategory(string name, string folderPath, string mask)
+    {
+        using var tree = Registry.CurrentUser.CreateSubKey(_basePath + @"\FoldersTree");
+        int nextId = 100;
+        foreach (var existing in tree.GetSubKeyNames())
+        {
+            using var k = tree.OpenSubKey(existing);
+            if (k?.GetValue("ID") is int id && id >= nextId) nextId = id + 1;
+        }
+        using var cat = tree.CreateSubKey(name);
+        cat.SetValue("ID", nextId, RegistryValueKind.DWord);
+        cat.SetValue("mask", mask ?? "", RegistryValueKind.String);
+        cat.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(folderPath), RegistryValueKind.Binary);
+        cat.SetValue("rememberLastPath", 0, RegistryValueKind.DWord);
+        cat.SetValue("forSiteOnly", 0, RegistryValueKind.DWord);
+        cat.SetValue("sites", "", RegistryValueKind.String);
+        return nextId;
+    }
+
+    /// <summary>Assigns an entry to a category (it then appears under that category inside IDM).</summary>
+    public void SetCategory(string id, int categoryId)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey($@"{_basePath}\{id}", writable: true)
+            ?? throw new InvalidOperationException($"IDM entry {id} not found.");
+        k.SetValue("categoryID", categoryId, RegistryValueKind.DWord);
+    }
+
+    // ---------- Queue (Queue subkey: space-separated entry ids in execution order) ----------
+
+    public List<int> ReadQueueOrder()
+    {
+        using var q = Registry.CurrentUser.OpenSubKey(_basePath + @"\Queue");
+        var raw = q?.GetValue("Queue");
+        return raw switch
+        {
+            string s => s.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                         .Select(x => int.TryParse(x, out int v) ? v : -1).Where(v => v >= 0).ToList(),
+            int[] arr => arr.ToList(),
+            _ => new List<int>(),
+        };
+    }
+
+    public void WriteQueueOrder(IReadOnlyList<int> order)
+    {
+        using var q = Registry.CurrentUser.CreateSubKey(_basePath + @"\Queue");
+        q.SetValue("Queue", string.Join(" ", order), RegistryValueKind.String);
+    }
+
+    /// <summary>Moves entries to the front of IDM's queue (priority) and marks them queued (queueID=1).</summary>
+    public void MoveEntriesToQueueFront(IReadOnlyList<string> ids)
+    {
+        var parsed = ids.Select(id => int.TryParse(id, out int v) ? v : -1).Where(v => v >= 0).ToList();
+        var current = ReadQueueOrder();
+        var reordered = QueueOrder.Reorder(current, parsed);
+        // Include ids that were not in the queue yet (appended at front in given order)
+        foreach (int p in parsed) if (!reordered.Contains(p)) reordered.Insert(parsed.IndexOf(p), p);
+        WriteQueueOrder(reordered);
+        foreach (string id in ids) SetQueueId(id, 1);
+    }
+
+    /// <summary>Removes entries from IDM's queue (order list and queueID=0).</summary>
+    public void RemoveFromQueue(IReadOnlyList<string> ids)
+    {
+        var parsed = ids.Select(id => int.TryParse(id, out int v) ? v : -1).Where(v => v >= 0).ToHashSet();
+        var current = ReadQueueOrder().Where(x => !parsed.Contains(x)).ToList();
+        WriteQueueOrder(current);
+        foreach (string id in ids) SetQueueId(id, 0);
+    }
+
+    private void SetQueueId(string id, int queueId)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey($@"{_basePath}\{id}", writable: true);
+        k?.SetValue("queueID", queueId, RegistryValueKind.DWord);
+    }
+
+    /// <summary>Exports the Queue subkey to a .reg file (backup before queue edits).</summary>
+    public string ExportQueueBackup(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "queue.reg");
+        var psi = new ProcessStartInfo("reg.exe", $"export \"HKCU\\{_basePath}\\Queue\" \"{file}\" /y")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var proc = Process.Start(psi);
+        proc!.WaitForExit();
+        if (proc.ExitCode != 0 || !File.Exists(file) || new FileInfo(file).Length == 0)
+            throw new InvalidOperationException("Queue backup export failed.");
+        return file;
     }
 
     private static long ParseSize(object? value) => value switch

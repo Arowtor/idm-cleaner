@@ -5,6 +5,7 @@ dist-light/
 release-assets/
 backups/
 backups-test-fix/
+backups-spike/
 settings.json
 *.user
 .vs/

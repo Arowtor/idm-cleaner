@@ -313,5 +313,170 @@ try
 }
 finally { try { File.Delete(settingsPath); } catch { } }
 
+// ---------- Task 7: full backup / restore / links / vault ----------
+
+// Recreate fixture entries (earlier sections cleaned the test key up).
+try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+using (var bk = Registry.CurrentUser.CreateSubKey(testBase))
+{
+    bk.SetValue("TempPath", @"D:\idm_temp", RegistryValueKind.String);
+}
+using (var k1 = Registry.CurrentUser.CreateSubKey($@"{testBase}\9001"))
+{
+    k1.SetValue("Status", 3, RegistryValueKind.DWord);
+    k1.SetValue("FileName", "a%20b.mp3", RegistryValueKind.String);
+    k1.SetValue("FileSize", BitConverter.GetBytes(12345L), RegistryValueKind.Binary);
+    k1.SetValue("dateAdded", "Jan 01 12:00:00 2025", RegistryValueKind.String);
+}
+using (var k2 = Registry.CurrentUser.CreateSubKey($@"{testBase}\9002"))
+{
+    k2.SetValue("Status", 0, RegistryValueKind.DWord);
+    k2.SetValue("FileName", "unfinished.bin", RegistryValueKind.String);
+    k2.SetValue("FileSize", BitConverter.GetBytes(7L), RegistryValueKind.Binary);
+}
+
+string bkPass = "correct horse battery staple";
+string blob = BackupCrypto.Encrypt("secret-payload-123", bkPass);
+Check("backup crypto roundtrip", BackupCrypto.Decrypt(blob, bkPass) == "secret-payload-123");
+bool wrongPassThrew = false;
+try { BackupCrypto.Decrypt(blob, "wrong"); } catch (Exception) { wrongPassThrew = true; }
+Check("backup crypto wrong passphrase throws", wrongPassThrew);
+
+// Fixture: fake AppData\IDM + temp root, entries already exist in test registry (9002/9003/9004 remain)
+string fakeAppData = Path.Combine(Path.GetTempPath(), "idmcleaner_appdata_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(Path.Combine(fakeAppData, "Scheduler"));
+File.WriteAllText(Path.Combine(fakeAppData, "sts_list.dat"), "fake-dat-content");
+File.WriteAllText(Path.Combine(fakeAppData, "UrlHistory.txt"), "https://example.com/x");
+using (var kx = Registry.CurrentUser.CreateSubKey($@"{testBase}\9001"))
+{
+    kx.SetValue("Url0", "https://files.example.com/a%20b.mp3?token=1", RegistryValueKind.String);
+    kx.SetValue("Host", "files.example.com", RegistryValueKind.String);
+    kx.SetValue("Referer", "https://example.com/page1", RegistryValueKind.String);
+    kx.SetValue("categoryID", 2, RegistryValueKind.DWord);
+}
+try
+{
+    var bkOptions = new FullBackupOptions
+    {
+        RegistryBasePath = testBase,
+        AppDataIdmFolderOverride = fakeAppData,
+        Passphrase = bkPass,
+    };
+    string zipPath = Path.Combine(Path.GetTempPath(), "idmcleaner_backup_" + Guid.NewGuid().ToString("N") + ".idmbak");
+    var info = FullBackupService.Create(zipPath, bkOptions, new[] { "archive-pass-1", "archive-pass-2" });
+    Check("full backup creates zip and reports encrypted passwords",
+        File.Exists(zipPath) && info.PasswordsEncrypted && info.EntryCount >= 2, info.EntryCount.ToString());
+
+    var inspected = FullBackupService.Inspect(zipPath);
+    Check("full backup inspect roundtrip", inspected.EntryCount == info.EntryCount);
+
+    var manifest = FullBackupService.ReadManifest(zipPath);
+    var m9001 = manifest.FirstOrDefault(m => m.Id == "9001");
+    Check("manifest contains url/host/referer for entry",
+        m9001 != null && m9001.Url != null && m9001.Url.Contains("files.example.com")
+        && m9001.Host == "files.example.com" && m9001.Referer == "https://example.com/page1",
+        m9001?.Url ?? "missing");
+    Check("manifest sorted by file name",
+        manifest.Select(m => m.FileName).SequenceEqual(manifest.Select(m => m.FileName).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)));
+
+    // Restore into a DIFFERENT fake appdata + same test registry after deleting one entry.
+    string fakeAppData2 = Path.Combine(Path.GetTempPath(), "idmcleaner_appdata2_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(fakeAppData2);
+    new RegistryStore(testBase).DeleteEntries(new[] { "9001" });
+    var restored = RestoreService.Restore(zipPath,
+        new RestoreOptions { RegistryBasePath = testBase, AppDataIdmFolderOverride = fakeAppData2, Passphrase = bkPass });
+    Check("restore brings back deleted entry 9001",
+        Registry.CurrentUser.OpenSubKey($@"{testBase}\9001") != null);
+    Check("restore returns archive passwords from vault",
+        restored.ArchivePasswords.SequenceEqual(new[] { "archive-pass-1", "archive-pass-2" }),
+        string.Join(",", restored.ArchivePasswords));
+    Check("restore copies data files", restored.DataFilesRestored >= 1
+        && File.Exists(Path.Combine(fakeAppData2, "sts_list.dat"))
+        && File.ReadAllText(Path.Combine(fakeAppData2, "sts_list.dat")) == "fake-dat-content");
+    try { File.Delete(zipPath); Directory.Delete(fakeAppData2, recursive: true); } catch { }
+
+    // Links file (separate .idmlinks) with passphrase
+    var links = LinkParser.Extract("check https://user:secretpass@Files.Example.COM:8080/a%20b.mp3?x=1, and https://example.com/page. dup https://files.example.com:8080/a%20b.mp3?x=1");
+    Check("link parser extracts and dedups urls", links.Count == 2, string.Join(";", links.Select(l => l.Url)));
+    Check("link parser extracts url credentials",
+        links.Any(l => l.User == "user" && l.Password == "secretpass" && l.Host == "files.example.com"), links.FirstOrDefault()?.User ?? "none");
+
+    string linksPath = Path.Combine(Path.GetTempPath(), "idmcleaner_links_" + Guid.NewGuid().ToString("N") + ".idmlinks");
+    LinksFileService.Create(linksPath, links, new[] { "archpw" }, bkPass);
+    var loadedLinks = LinksFileService.Load(linksPath, bkPass);
+    Check("links file roundtrip with passphrase",
+        loadedLinks.Links.Count == 2 && loadedLinks.ArchivePasswords.SequenceEqual(new[] { "archpw" }));
+    bool linksWrongThrew = false;
+    try { LinksFileService.Load(linksPath, "nope"); } catch (Exception) { linksWrongThrew = true; }
+    Check("links file wrong passphrase throws", linksWrongThrew);
+    try { File.Delete(linksPath); } catch { }
+
+    // DPAPI vault (local machine passwords)
+    string vaultPath = Path.Combine(Path.GetTempPath(), "idmcleaner_vault_" + Guid.NewGuid().ToString("N") + ".dat");
+    var vault = new VaultStore(vaultPath);
+    vault.Save(new[] { "local-pw-1", "local-pw-2" });
+    Check("dpapi vault roundtrip", vault.Load().SequenceEqual(new[] { "local-pw-1", "local-pw-2" }));
+    try { File.Delete(vaultPath); } catch { }
+
+    // CLI sender arguments (fallback transport to IDM)
+    var cliArgs = IdmLinkSender.BuildCliArguments("https://example.com/f.zip", @"D:\Downloads", "f.zip", addOnly: true);
+    Check("cli sender builds /d /p /f /a args",
+        cliArgs.Contains("/d") && cliArgs.Contains("/p") && cliArgs.Contains("/f") && cliArgs.Contains("/a") && cliArgs.Contains("/n"),
+        string.Join(" ", cliArgs));
+}
+finally
+{
+    try { Directory.Delete(fakeAppData, recursive: true); } catch { }
+    try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+}
+
+// ---------- Task 8: in-IDM categories + queue order (registry level) ----------
+
+try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+using (var b8 = Registry.CurrentUser.CreateSubKey(testBase)) { b8.SetValue("TempPath", @"D:\idm_temp", RegistryValueKind.String); }
+foreach (var (id8, st8) in new[] { ("9001", 3), ("9002", 0), ("9003", 3) })
+{
+    using var k8 = Registry.CurrentUser.CreateSubKey($@"{testBase}\{id8}");
+    k8.SetValue("Status", st8, RegistryValueKind.DWord);
+    k8.SetValue("FileName", $"f{id8}.bin", RegistryValueKind.String);
+    k8.SetValue("queueID", 0, RegistryValueKind.DWord);
+}
+using (var qk = Registry.CurrentUser.CreateSubKey($@"{testBase}\Queue"))
+{
+    qk.SetValue("Queue", "9001 9002 9003", RegistryValueKind.String);
+}
+try
+{
+    var store8 = new RegistryStore(testBase);
+    Check("queue order pure reorder (front ids first, duplicates of others kept)",
+        QueueOrder.Reorder(new[] { 1, 2, 3, 2 }, new[] { 3, 1 }).SequenceEqual(new[] { 3, 1, 2, 2 }));
+
+    Check("read queue order from registry string",
+        store8.ReadQueueOrder().SequenceEqual(new[] { 9001, 9002, 9003 }));
+
+    store8.MoveEntriesToQueueFront(new[] { "9003" });
+    Check("move to queue front writes order and queueID=1",
+        store8.ReadQueueOrder().SequenceEqual(new[] { 9003, 9001, 9002 })
+        && Registry.CurrentUser.OpenSubKey($@"{testBase}\9003")!.GetValue("queueID") is int qid && qid == 1);
+
+    store8.RemoveFromQueue(new[] { "9001" });
+    Check("remove from queue writes order and queueID=0",
+        store8.ReadQueueOrder().SequenceEqual(new[] { 9003, 9002 })
+        && Registry.CurrentUser.OpenSubKey($@"{testBase}\9001")!.GetValue("queueID") is int qid0 && qid0 == 0);
+
+    int newCatId = store8.CreateCategory("GamesTest", @"D:\Games\", "iso rar");
+    var cats = store8.GetCategories();
+    Check("create + list custom category",
+        cats.Any(c => c.Id == newCatId && c.Name == "GamesTest" && c.FolderPath == @"D:\Games" && c.Mask == "iso rar"),
+        string.Join(";", cats.Select(c => $"{c.Name}#{c.Id}")));
+    store8.SetCategory("9001", newCatId);
+    Check("set entry categoryID",
+        Registry.CurrentUser.OpenSubKey($@"{testBase}\9001")!.GetValue("categoryID") is int cv && cv == newCatId);
+}
+finally
+{
+    try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+}
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

@@ -33,6 +33,8 @@ internal sealed class MainForm : Form
     private CheckBox _optAutoTemp = null!;
     private CheckBox _optAutoDelete = null!;
     private ComboBox _langCombo = null!;
+    private ComboBox _categoryCombo = null!;
+    private List<CategoryInfo> _categories = new();
 
     private sealed class Row
     {
@@ -78,6 +80,7 @@ internal sealed class MainForm : Form
 
         BuildUi();
         SaveSettingsFromUi(); // materialize settings.json with current defaults
+        RefreshCategories();
 
         var folders = _store.GetScanFolders();
         var existing = folders.Where(Directory.Exists).ToList();
@@ -260,9 +263,9 @@ internal sealed class MainForm : Form
             };
         };
 
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 58, Padding = new Padding(10) };
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 98, Padding = new Padding(10) };
         _countsLabel = new Label { Text = Lang.T("counts_initial"), AutoSize = true, Location = new Point(12, 18) };
-        _relaunchCheck = new CheckBox { Text = Lang.T("chk_relaunch"), Checked = true, AutoSize = true, Location = new Point(430, 16) };
+        _relaunchCheck = new CheckBox { Text = Lang.T("chk_relaunch"), Checked = true, AutoSize = true, Location = new Point(500, 16) };
         _csvButton = new Button { Text = Lang.T("btn_csv"), Location = new Point(600, 10), Width = 90, Height = 34 };
         _csvButton.Click += (_, _) => ExportCsv();
         _fixButton = new Button
@@ -304,7 +307,49 @@ internal sealed class MainForm : Form
         _tips.SetToolTip(_confirmButton, Lang.T("tip_confirm"));
         _tips.SetToolTip(_deleteButton, Lang.T("tip_delete"));
         _tips.SetToolTip(_grid, Lang.T("tip_grid"));
-        bottom.Controls.AddRange(new Control[] { _countsLabel, _relaunchCheck, _csvButton, _fixButton, _confirmButton, _deleteButton });
+        // Second row: backup/restore/links + in-IDM categories & queue priority
+        var backupButton = new Button
+        {
+            Text = Lang.T("btn_backup_links"),
+            Location = new Point(12, 54),
+            Width = 240,
+            Height = 32,
+            BackColor = Color.FromArgb(60, 60, 60),
+            ForeColor = Color.White,
+            Font = new Font("Tahoma", 9f, FontStyle.Bold),
+        };
+        backupButton.Click += (_, _) =>
+        {
+            using var dlg = new BackupForm();
+            dlg.ShowDialog(this);
+        };
+        _tips.SetToolTip(backupButton, Lang.T("tip_backup_btn"));
+
+        var catLbl = new Label { Text = Lang.T("cat_assign_lbl"), Location = new Point(262, 60), AutoSize = true };
+        _categoryCombo = new ComboBox { Location = new Point(370, 56), Width = 200, DropDownStyle = ComboBoxStyle.DropDownList };
+        var assignCatBtn = new Button { Text = Lang.T("btn_assign_cat"), Location = new Point(580, 54), Width = 150, Height = 32 };
+        assignCatBtn.Click += (_, _) => AssignSelectedToCategory();
+        var newCatBtn = new Button { Text = Lang.T("btn_new_cat"), Location = new Point(740, 54), Width = 130, Height = 32 };
+        newCatBtn.Click += (_, _) => CreateCategoryDialog();
+        var prioBtn = new Button
+        {
+            Text = Lang.T("btn_prio_high"),
+            Location = new Point(868, 54),
+            Width = 160,
+            Height = 32,
+            BackColor = Color.FromArgb(35, 95, 180),
+            ForeColor = Color.White,
+        };
+        prioBtn.Click += (_, _) => SetSelectedPriorityHigh();
+        var removeQueueBtn = new Button { Text = Lang.T("btn_remove_queue"), Location = new Point(1036, 54), Width = 142, Height = 32 };
+        removeQueueBtn.Click += (_, _) => RemoveSelectedFromQueue();
+        _tips.SetToolTip(_categoryCombo, Lang.T("tip_category_combo"));
+        _tips.SetToolTip(assignCatBtn, Lang.T("tip_assign_cat"));
+        _tips.SetToolTip(newCatBtn, Lang.T("tip_new_cat"));
+        _tips.SetToolTip(prioBtn, Lang.T("tip_prio_high"));
+        _tips.SetToolTip(removeQueueBtn, Lang.T("tip_remove_queue"));
+
+        bottom.Controls.AddRange(new Control[] { _countsLabel, _relaunchCheck, _csvButton, _fixButton, _confirmButton, _deleteButton, backupButton, catLbl, _categoryCombo, assignCatBtn, newCatBtn, prioBtn, removeQueueBtn });
 
         Controls.Add(_grid);
         Controls.Add(top);
@@ -839,5 +884,175 @@ internal sealed class MainForm : Form
         MessageBox.Show(this,
             Lang.F("delete_done_body", deleted.Count, backupDir),
             Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // ---------- In-IDM categories & queue (registry-level, spikes passed) ----------
+
+    private void RefreshCategories()
+    {
+        try
+        {
+            _categories = _store.GetCategories();
+            _categoryCombo.Items.Clear();
+            foreach (var c in _categories) _categoryCombo.Items.Add(c.Name);
+            if (_categoryCombo.Items.Count > 0) _categoryCombo.SelectedIndex = 0;
+        }
+        catch { /* categories are best-effort */ }
+    }
+
+    private List<Row> SelectedRows() => _allRows.Where(r => r.Selected).ToList();
+
+    /// <summary>Backup of affected entries (+queue) then close IDM. Null = abort.</summary>
+    private string? BackupAndCloseIdm(IReadOnlyList<string> ids, string suffix)
+    {
+        string backupDir = Path.Combine(AppContext.BaseDirectory, "backups",
+            DateTime.Now.ToString("yyyyMMdd-HHmmss") + suffix);
+        try
+        {
+            Directory.CreateDirectory(backupDir);
+            if (ids.Count > 0) _store.ExportBackup(ids, backupDir);
+            try { _store.ExportQueueBackup(backupDir); } catch { /* queue may not exist */ }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, Lang.F("backup_failed", ex.Message), Lang.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
+        if (!CloseIdmIfRunning(backupDir)) return null;
+        return backupDir;
+    }
+
+    private void AssignSelectedToCategory()
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0 || _categoryCombo.SelectedIndex < 0 || _categoryCombo.SelectedIndex >= _categories.Count)
+        {
+            MessageBox.Show(this, Lang.T("no_selection"));
+            return;
+        }
+        var cat = _categories[_categoryCombo.SelectedIndex];
+        var confirm = MessageBox.Show(this,
+            Lang.F("cat_confirm_fmt", rows.Count, cat.Name),
+            Lang.T("confirm_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (confirm != DialogResult.Yes) return;
+
+        var ids = rows.Select(r => r.Entry.Id).ToList();
+        if (BackupAndCloseIdm(ids, "-category") == null) return;
+        try
+        {
+            foreach (string id in ids) _store.SetCategory(id, cat.Id);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, Lang.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        if (_relaunchCheck.Checked) IdmProcess.StartDefault(_store.GetIdmExePath());
+        SetStatus(Lang.F("cat_assigned_fmt", ids.Count, cat.Name));
+        MessageBox.Show(this, Lang.F("cat_assigned_fmt", ids.Count, cat.Name), Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void SetSelectedPriorityHigh()
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0)
+        {
+            MessageBox.Show(this, Lang.T("no_selection"));
+            return;
+        }
+        var ids = rows.Select(r => r.Entry.Id).ToList();
+        if (BackupAndCloseIdm(ids, "-queue") == null) return;
+        try
+        {
+            _store.MoveEntriesToQueueFront(ids);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, Lang.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        if (_relaunchCheck.Checked) IdmProcess.StartDefault(_store.GetIdmExePath());
+        SetStatus(Lang.F("prio_high_done", ids.Count));
+        MessageBox.Show(this, Lang.F("prio_high_done", ids.Count), Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void RemoveSelectedFromQueue()
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0)
+        {
+            MessageBox.Show(this, Lang.T("no_selection"));
+            return;
+        }
+        var ids = rows.Select(r => r.Entry.Id).ToList();
+        if (BackupAndCloseIdm(ids, "-queue") == null) return;
+        try
+        {
+            _store.RemoveFromQueue(ids);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, Lang.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        if (_relaunchCheck.Checked) IdmProcess.StartDefault(_store.GetIdmExePath());
+        SetStatus(Lang.F("prio_remove_done", ids.Count));
+        MessageBox.Show(this, Lang.F("prio_remove_done", ids.Count), Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void CreateCategoryDialog()
+    {
+        using var dlg = new Form
+        {
+            Text = Lang.T("btn_new_cat"),
+            Width = 520,
+            Height = 230,
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+        };
+        var lblName = new Label { Text = Lang.T("cat_name_lbl"), Location = new Point(14, 16), AutoSize = true };
+        var txtName = new TextBox { Location = new Point(150, 13), Width = 340 };
+        var lblFolder = new Label { Text = Lang.T("cat_folder_lbl"), Location = new Point(14, 52), AutoSize = true };
+        var txtFolder = new TextBox { Location = new Point(150, 49), Width = 270 };
+        var browse = new Button { Text = "...", Location = new Point(428, 47), Width = 62, Height = 28 };
+        browse.Click += (_, _) =>
+        {
+            using var fb = new FolderBrowserDialog();
+            if (fb.ShowDialog() == DialogResult.OK) txtFolder.Text = fb.SelectedPath;
+        };
+        var lblMask = new Label { Text = Lang.T("cat_mask_lbl"), Location = new Point(14, 88), AutoSize = true };
+        var txtMask = new TextBox { Location = new Point(150, 85), Width = 340, Text = "zip rar 7z" };
+        var ok = new Button { Text = Lang.T("btn_ok"), Location = new Point(300, 130), Width = 90, Height = 32, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Lang.T("btn_cancel"), Location = new Point(400, 130), Width = 90, Height = 32, DialogResult = DialogResult.Cancel };
+        dlg.Controls.AddRange(new Control[] { lblName, txtName, lblFolder, txtFolder, browse, lblMask, txtMask, ok, cancel });
+        dlg.AcceptButton = ok;
+        dlg.CancelButton = cancel;
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        string name = txtName.Text.Trim();
+        string folder = txtFolder.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(folder))
+        {
+            MessageBox.Show(this, Lang.T("no_selection"));
+            return;
+        }
+
+        string backupDir = Path.Combine(AppContext.BaseDirectory, "backups",
+            DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-newcat");
+        Directory.CreateDirectory(backupDir);
+        if (!CloseIdmIfRunning(backupDir)) return;
+        try
+        {
+            int id = _store.CreateCategory(name, folder, txtMask.Text.Trim());
+            RefreshCategories();
+            if (_relaunchCheck.Checked) IdmProcess.StartDefault(_store.GetIdmExePath());
+            MessageBox.Show(this, Lang.F("cat_created_fmt", name, id), Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, Lang.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 }

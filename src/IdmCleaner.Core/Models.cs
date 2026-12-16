@@ -9,6 +9,9 @@ public sealed class IdmEntry
     public long FileSizeBytes { get; set; }
     public string? DateAdded { get; init; }
     public int? CategoryId { get; init; }
+    public string? Url { get; init; }
+    public string? Referer { get; init; }
+    public string? Host { get; init; }
 
     /// <summary>
     /// Final saved path as stored by IDM in EncLNFSW (decoded), if present.
@@ -24,6 +27,34 @@ public sealed class IdmEntry
         ?? "(unnamed)";
 
     public IReadOnlyList<string> Candidates => NameCandidates.Build(FileNameRaw, LocalFileName, ExpectedPath);
+}
+
+/// <summary>An IDM category as configured in FoldersTree (name, numeric ID, folder, extension mask).</summary>
+public sealed record CategoryInfo(string Name, int Id, string? FolderPath, string? Mask);
+
+/// <summary>Pure queue-order arithmetic (IDM queue = flat list of entry ids; front runs first).</summary>
+public static class QueueOrder
+{
+    public static List<int> Reorder(IReadOnlyList<int> current, IReadOnlyList<int> frontIds)
+    {
+        var frontSet = new HashSet<int>(frontIds);
+        var result = new List<int>();
+        foreach (int id in frontIds)
+        {
+            if (current.Contains(id) && !result.Contains(id)) result.Add(id);
+        }
+        foreach (int id in current)
+        {
+            if (!frontSet.Contains(id)) result.Add(id);
+        }
+        return result;
+    }
+
+    public static List<int> Remove(IReadOnlyList<int> current, IReadOnlyCollection<int> ids)
+    {
+        var set = new HashSet<int>(ids);
+        return current.Where(x => !set.Contains(x)).ToList();
+    }
 }
 
 public sealed class FileHit
