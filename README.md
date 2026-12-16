@@ -80,7 +80,19 @@ screenshots/         تصاویر محیط برنامه
 
 ## سلب مسئولیت
 
-این پروژه مستقل است و وابستگی‌ای به Tonec Inc. (سازنده Internet Download Manager) ندارد. ابزار با احتیاط از رجیستری کار می‌کند و قبل از هر تغییر بکاپ می‌گیرد، با این حال پیش از عملیات‌های دسته‌جمعی از تنظیمات IDM خودتان هم یک بکاپ کامل بگیرید (Export از کلید `HKCU\Software\DownloadManager`).
+> ⚠️ **این نرم‌افزار «همان‌طور که هست» (AS IS) و بدون هیچ‌گونه ضمانتی ارائه می‌شود. استفاده از آن با مسئولیت کامل خود کاربر است.**
+
+- سازنده و توسعه‌دهندگان این پروژه **هیچ مسئولیتی** در قبال هیچ‌گونه مشکل، خرابی یا خسارتی که از استفاده (یا عدم امکان استفاده) از این نرم‌افزار ایجاد شود نمی‌پذیرند؛ از جمله: حذف اشتباه رکوردها، از دست رفتن فایل‌ها یا داده‌های دانلود، از کار افتادن یا به‌هم‌ریختن لیست/صف دانلودهای IDM، نیاز به نصب مجدد IDM یا ویندوز، و هر خسارت مستقیم یا غیرمستقیم.
+- این ابزار در رجیستری ویندوز و پوشه‌های موقت IDM تغییراتی ایجاد می‌کند (حذف/اصلاح رکورد و مسیر، پاک‌کردن پوشه‌های موقت). حذف پوشه موقت یک دانلود ناتمام یعنی ادامه آن دانلود دیگر ممکن نخواهد بود.
+- **قبل از استفاده، خودتان بکاپ کامل بگیرید**: Export کامل از کلید `HKCU\Software\DownloadManager` و نگه‌داری از فایل‌های مهم‌تان. ابزار قبل از هر تغییر بکاپ `.reg` رکوردهای درگیر را می‌گیرد، ولی بکاپ‌گیری نهایی و اطمینان از سالم‌بودنش بر عهده کاربر است.
+- این پروژه مستقل است و هیچ وابستگی یا تأییدی از طرف Tonec Inc. (سازنده Internet Download Manager) ندارد.
+- لایسنس MIT هم همین سلب ضمانت و سلب مسئولیت («THE SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND... IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY») را از نظر حقوقی پوشش می‌دهد.
+
+### Disclaimer (English)
+
+> ⚠️ **This software is provided "AS IS", without warranty of any kind. Use it at your own risk.**
+
+The authors and contributors accept **no liability** for any problem, damage, or loss arising from the use or inability to use this software — including deleted/incorrectly modified IDM records, lost files or download data, a broken download list/queue, or any direct or indirect damages. This tool modifies the Windows registry and IDM's temp folders; deleting an incomplete download's temp folder makes resuming that download impossible. **Always back up first** (export the full `HKCU\Software\DownloadManager` key and keep your important files safe). This project is independent and is not affiliated with or endorsed by Tonec Inc. The MIT license likewise disclaims all warranties and liability.
 
 ---
 
