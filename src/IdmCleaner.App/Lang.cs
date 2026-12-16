@@ -195,7 +195,9 @@ internal static class Lang
         ["bk_inspect_fmt"] = "Created: {0}\nEntries: {1} | Passwords encrypted: {2} | Temp included: {3}",
         ["bk_restore_btn"] = "Restore this backup into IDM",
         ["bk_wrong_pass"] = "Wrong passphrase or corrupted backup. Nothing was changed.",
-        ["bk_restore_done"] = "Restore finished:\n• Entries: {0}\n• Data files restored: {1}\n• Archive passwords imported: {2}\n\nSafety backup of previous state:\n{3}",
+        ["bk_restore_done"] = "Restore finished:\n• Entries: {0}\n• Data files restored: {1}\n• Archive passwords imported: {2}\n• Paths remapped to current IDM folders: {4}\n\nSafety backup of previous state:\n{3}",
+        ["bk_remap_current"] = "Use current IDM folders (remap backup paths)",
+        ["bk_remap_tip"] = "When on (default), main/category/temp paths from the backup are remapped onto THIS machine's current IDM folders, and every entry's stored path is adjusted to match. Turn off to restore backup paths verbatim.",
         ["bk_prebackup_failed"] = "Safety backup of the current state failed; restore aborted:\n{0}",
         ["bk_need_file"] = "Select a backup file first.",
         ["bk_pass_required"] = "This backup is password-protected. Enter its passphrase.",
@@ -288,7 +290,7 @@ Before every delete/fix, .reg files of the affected records are saved in the bac
 
 Backup & Restore (Backup tab)
 ------------------------------
-'Create full backup' writes ONE .idmbak file containing everything: full IDM registry export, IDM data files, a sorted manifest (file name + path + download link + referer + size + date), grouped links.txt, and the passwords vault. The backup passphrase is OPTIONAL: leave it off for a plain backup, or enable it to encrypt passwords inside the file (AES-GCM) so the backup stays portable to other machines. 'Restore' imports that single file back into IDM (it first takes its own safety backup of the current state, then closes IDM, imports, and relaunches). The Links tab can also save/import a separate links+passwords file (.idmlinks) and send links to IDM's queue; archive passwords are kept in a local DPAPI-encrypted vault.
+'Create full backup' writes ONE .idmbak file containing everything: full IDM registry export, IDM data files, a sorted manifest (file name + path + download link + referer + size + date), grouped links.txt, and the passwords vault. The backup passphrase is OPTIONAL: leave it off for a plain backup, or enable it to encrypt passwords inside the file (AES-GCM) so the backup stays portable to other machines. 'Restore' imports that single file back into IDM (it first takes its own safety backup of the current state, then closes IDM, imports, and relaunches). The Links tab can also save/import a separate links+passwords file (.idmlinks) and send links to IDM's queue; archive passwords are kept in a local DPAPI-encrypted vault. On restore, paths saved in the backup are remapped onto your CURRENT IDM folders by default (main, categories, temp — and every entry's stored path), so entries point at this machine's real folders; the 'Use current IDM folders' checkbox turns that off.
 
 Safety notes
 ------------
@@ -474,7 +476,9 @@ Safety notes
         ["bk_inspect_fmt"] = "ساخته‌شده: {0}\nرکوردها: {1} | پسوردها رمزنگاری‌شده: {2} | تکه موقت شامل: {3}",
         ["bk_restore_btn"] = "ریستور این بکاپ در IDM",
         ["bk_wrong_pass"] = "پسورد اشتباه است یا فایل بکاپ خراب است. هیچ تغییری انجام نشد.",
-        ["bk_restore_done"] = "ریستور تمام شد:\n• رکوردها: {0}\n• فایل‌های دیتا برگردانده شد: {1}\n• پسورد آرشیو وارد شد: {2}\n\nبکاپ ایمنی وضعیت قبلی:\n{3}",
+        ["bk_restore_done"] = "ریستور تمام شد:\n• رکوردها: {0}\n• فایل‌های دیتا برگردانده شد: {1}\n• پسورد آرشیو وارد شد: {2}\n• مسیرهای نگاشت‌شده به پوشه‌های فعلی IDM: {4}\n\nبکاپ ایمنی وضعیت قبلی:\n{3}",
+        ["bk_remap_current"] = "استفاده از مسیرهای فعلی IDM (نگاشت مسیرهای بکاپ)",
+        ["bk_remap_tip"] = "وقتی روشن است (پیش‌فرض)، مسیرهای اصلی/دسته/موقت داخل بکاپ روی پوشه‌های فعلی IDM همین سیستم نگاشت می‌شوند و مسیر ذخیره‌شده هر رکورد هم اصلاح می‌شود. خاموش یعنی مسیرهای بکاپ عیناً برگردانده شوند.",
         ["bk_prebackup_failed"] = "بکاپ ایمنی از وضعیت فعلی گرفته نشد؛ ریستور لغو شد:\n{0}",
         ["bk_need_file"] = "اول یک فایل بکاپ انتخاب کنید.",
         ["bk_pass_required"] = "این بکاپ پسورد دارد. پسورد بکاپ را وارد کنید.",
@@ -567,7 +571,7 @@ IDM تکه‌های دانلود را موقع دانلود در TempPath\DwnlDa
 
 بکاپ و ریستور (تب بکاپ و ریستور)
 ------------------------------
-دکمه «ساخت بکاپ کامل» همه‌چیز را در **یک فایل** .idmbak می‌نویسد: Export کامل رجیستری IDM، فایل‌های دیتای IDM، مانیفست مرتب‌شده (اسم فایل + مسیر + لینک دانلود + صفحه مبدأ + حجم + تاریخ)، فایل لینک‌های گروه‌بندی‌شده و گاوصندوق پسوردها. پسورد بکاپ **اختیاری** است: خاموش یعنی بکاپ ساده، روشن یعنی پسوردها داخل فایل با AES رمز می‌شوند تا روی سیستم‌های دیگر هم قابل ریستور باشند. «ریستور» همان یک فایل را برمی‌گرداند (اول خودش از وضعیت فعلی بکاپ ایمنی می‌گیرد، IDM را می‌بندد، ایمپورت می‌کند و دوباره باز می‌کند). در تب لینک‌ها همچنین می‌توانید فایل جدا‌ی لینک‌ها و پسوردها (.idmlinks) ذخیره/وارد کنید و لینک‌ها را به صف IDM بفرستید؛ پسوردهای آرشیو در گاوصندوق محلی (DPAPI) نگه داشته می‌شوند.
+دکمه «ساخت بکاپ کامل» همه‌چیز را در **یک فایل** .idmbak می‌نویسد: Export کامل رجیستری IDM، فایل‌های دیتای IDM، مانیفست مرتب‌شده (اسم فایل + مسیر + لینک دانلود + صفحه مبدأ + حجم + تاریخ)، فایل لینک‌های گروه‌بندی‌شده و گاوصندوق پسوردها. پسورد بکاپ **اختیاری** است: خاموش یعنی بکاپ ساده، روشن یعنی پسوردها داخل فایل با AES رمز می‌شوند تا روی سیستم‌های دیگر هم قابل ریستور باشند. «ریستور» همان یک فایل را برمی‌گرداند (اول خودش از وضعیت فعلی بکاپ ایمنی می‌گیرد، IDM را می‌بندد، ایمپورت می‌کند و دوباره باز می‌کند). در تب لینک‌ها همچنین می‌توانید فایل جدا‌ی لینک‌ها و پسوردها (.idmlinks) ذخیره/وارد کنید و لینک‌ها را به صف IDM بفرستید؛ پسوردهای آرشیو در گاوصندوق محلی (DPAPI) نگه داشته می‌شوند. هنگام ریستور، مسیرهای ذخیره‌شده در بکاپ به‌صورت پیش‌فرض روی پوشه‌های فعلی IDM همین سیستم نگاشت می‌شوند (اصلی، دسته‌ها، موقت و مسیر ذخیره‌شده هر رکورد)؛ با برداشتن تیک «استفاده از مسیرهای فعلی IDM» می‌توانید برگرداندن عین مسیرهای بکاپ را انتخاب کنید.
 
 نکات ایمنی مهم
 -------------

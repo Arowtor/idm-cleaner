@@ -23,6 +23,7 @@ internal sealed class BackupForm : Form
     private TextBox _restorePassText = null!;
     private Label _inspectLabel = null!;
     private CheckBox _relaunchCheck = null!;
+    private CheckBox _remapCheck = null!;
     private string? _selectedBackup;
 
     private TextBox _linksText = null!;
@@ -82,7 +83,7 @@ internal sealed class BackupForm : Form
         _bkStatus = new Label { Location = new Point(270, 122), Width = 700, AutoSize = false };
         grpBackup.Controls.AddRange(new Control[] { _bkPassEnable, _bkPassText, _bkIncludeData, _bkIncludeTemp, createBtn, _bkStatus });
 
-        var grpRestore = new GroupBox { Text = Lang.T("bk_restore_btn"), Dock = DockStyle.Top, Height = 210, Padding = new Padding(12) };
+        var grpRestore = new GroupBox { Text = Lang.T("bk_restore_btn"), Dock = DockStyle.Top, Height = 246, Padding = new Padding(12) };
         _restorePathText = new TextBox { Location = new Point(14, 28), Width = 680, ReadOnly = true };
         var browseBtn = new Button { Text = "...", Location = new Point(704, 26), Width = 44, Height = 28 };
         browseBtn.Click += (_, _) => SelectBackupFile();
@@ -101,7 +102,10 @@ internal sealed class BackupForm : Form
             Font = new Font("Tahoma", 9.5f, FontStyle.Bold),
         };
         restoreBtn.Click += async (_, _) => await RestoreAsync();
-        grpRestore.Controls.AddRange(new Control[] { _restorePathText, browseBtn, _inspectLabel, passLbl, _restorePassText, _relaunchCheck, restoreBtn });
+        _remapCheck = new CheckBox { Text = Lang.T("bk_remap_current"), Location = new Point(14, 198), AutoSize = true, Checked = true };
+        var remapTip = new ToolTip();
+        remapTip.SetToolTip(_remapCheck, Lang.T("bk_remap_tip"));
+        grpRestore.Controls.AddRange(new Control[] { _restorePathText, browseBtn, _inspectLabel, passLbl, _restorePassText, _relaunchCheck, restoreBtn, _remapCheck });
 
         tab.Controls.Add(grpRestore);
         tab.Controls.Add(grpBackup);
@@ -203,7 +207,7 @@ internal sealed class BackupForm : Form
         try
         {
             var result = await Task.Run(() => RestoreService.Restore(_selectedBackup,
-                new RestoreOptions { Passphrase = passphrase }));
+                new RestoreOptions { Passphrase = passphrase, RemapPathsToCurrent = _remapCheck.Checked }));
             if (result.ArchivePasswords.Count > 0)
             {
                 try { _vault.Save(result.ArchivePasswords); } catch { }
@@ -211,7 +215,7 @@ internal sealed class BackupForm : Form
             }
             if (_relaunchCheck.Checked) IdmProcess.StartDefault(_store.GetIdmExePath());
             MessageBox.Show(this,
-                Lang.F("bk_restore_done", result.ManifestEntries, result.DataFilesRestored, result.ArchivePasswords.Count, preBackupPath),
+                Lang.F("bk_restore_done", result.ManifestEntries, result.DataFilesRestored, result.ArchivePasswords.Count, preBackupPath, result.PathsRemapped),
                 Lang.T("done"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (CryptographicException)

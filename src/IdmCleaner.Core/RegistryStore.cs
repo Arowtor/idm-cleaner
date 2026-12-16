@@ -15,6 +15,9 @@ public sealed class RegistryStore
     private readonly string _basePath;
     public RegistryStore(string basePath = DefaultBasePath) => _basePath = basePath;
 
+    /// <summary>Registry base path this store operates on (e.g. Software\DownloadManager).</summary>
+    public string BasePath => _basePath;
+
     public List<IdmEntry> ReadEntries(int? statusFilter)
     {
         var result = new List<IdmEntry>();
@@ -338,6 +341,39 @@ public sealed class RegistryStore
         if (proc.ExitCode != 0 || !File.Exists(file) || new FileInfo(file).Length == 0)
             throw new InvalidOperationException("Queue backup export failed.");
         return file;
+    }
+
+    /// <summary>Sets the main download folder (LocalPathW, REG_BINARY UTF-16).</summary>
+    public void SetDownloadFolder(string folder)
+    {
+        using var root = Registry.CurrentUser.OpenSubKey(_basePath, writable: true)
+            ?? throw new InvalidOperationException("DownloadManager key not found.");
+        root.SetValue("LocalPathW", System.Text.Encoding.Unicode.GetBytes(folder), RegistryValueKind.Binary);
+    }
+
+    /// <summary>Sets the temporary directory (TempPath).</summary>
+    public void SetTempPath(string tempPath)
+    {
+        using var root = Registry.CurrentUser.OpenSubKey(_basePath, writable: true)
+            ?? throw new InvalidOperationException("DownloadManager key not found.");
+        root.SetValue("TempPath", tempPath, RegistryValueKind.String);
+    }
+
+    /// <summary>Sets a category's folder by category ID. Returns false if no such category exists.</summary>
+    public bool SetCategoryFolderPath(int categoryId, string folder)
+    {
+        using var tree = Registry.CurrentUser.OpenSubKey(_basePath + @"\FoldersTree", writable: true);
+        if (tree == null) return false;
+        foreach (var name in tree.GetSubKeyNames())
+        {
+            using var k = tree.OpenSubKey(name, writable: true);
+            if (k?.GetValue("ID") is int id && id == categoryId)
+            {
+                k.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(folder), RegistryValueKind.Binary);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static long ParseSize(object? value) => value switch

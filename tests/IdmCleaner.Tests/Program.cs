@@ -478,5 +478,116 @@ finally
     try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
 }
 
+// ---------- Task 9: restore remaps backup paths onto CURRENT IDM paths ----------
+
+try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+using (var b9 = Registry.CurrentUser.CreateSubKey(testBase))
+{
+    b9.SetValue("LocalPathW", System.Text.Encoding.Unicode.GetBytes(@"D:\OldDownloads\"), RegistryValueKind.Binary);
+    b9.SetValue("TempPath", @"D:\OldTemp", RegistryValueKind.String);
+}
+using (var fc = Registry.CurrentUser.CreateSubKey($@"{testBase}\FoldersTree\Music"))
+{
+    fc.SetValue("ID", 2, RegistryValueKind.DWord);
+    fc.SetValue("mask", "mp3", RegistryValueKind.String);
+    fc.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(@"D:\OldDownloads\Music\"), RegistryValueKind.Binary);
+}
+using (var fc = Registry.CurrentUser.CreateSubKey($@"{testBase}\FoldersTree\Video"))
+{
+    fc.SetValue("ID", 3, RegistryValueKind.DWord);
+    fc.SetValue("mask", "mkv", RegistryValueKind.String);
+    fc.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(@"E:\OldVideos\"), RegistryValueKind.Binary);
+}
+void MakeEntry9(string id9, int cat9, string expected9, string tempDir9)
+{
+    using var k9 = Registry.CurrentUser.CreateSubKey($@"{testBase}\{id9}");
+    k9.SetValue("Status", 3, RegistryValueKind.DWord);
+    k9.SetValue("FileName", Path.GetFileName(expected9), RegistryValueKind.String);
+    k9.SetValue("categoryID", cat9, RegistryValueKind.DWord);
+    k9.SetValue("queueID", 0, RegistryValueKind.DWord);
+    k9.SetValue("EncLNFSW", RegistryStore.EncodeExpectedPath(expected9), RegistryValueKind.Binary);
+    k9.SetValue("LocalPath", tempDir9, RegistryValueKind.String);
+    k9.SetValue("LocalFileName", tempDir9 + Path.GetFileName(expected9), RegistryValueKind.String);
+    k9.SetValue("LogFileName", tempDir9 + $"log_{id9}.log", RegistryValueKind.String);
+}
+MakeEntry9("9101", 2, @"D:\OldDownloads\Music\song.mp3", @"D:\OldTemp\DwnlData\OldUser\song_9101\");
+MakeEntry9("9102", 3, @"E:\OldVideos\movie.mkv", @"D:\OldTemp\DwnlData\OldUser\movie_9102\");
+
+string fakeAppOld = Path.Combine(Path.GetTempPath(), "idmcleaner_appold_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(fakeAppOld);
+File.WriteAllText(Path.Combine(fakeAppOld, "sts_list.dat"), "old-data");
+try
+{
+    string zip9 = Path.Combine(Path.GetTempPath(), "idmcleaner_backup9_" + Guid.NewGuid().ToString("N") + ".idmbak");
+    FullBackupService.Create(zip9, new FullBackupOptions
+    {
+        RegistryBasePath = testBase,
+        AppDataIdmFolderOverride = fakeAppOld,
+        Passphrase = null,
+    }, Array.Empty<string>());
+
+    // Simulate the TARGET machine's current IDM configuration (different layout).
+    using (var bcur = Registry.CurrentUser.OpenSubKey(testBase, writable: true))
+    {
+        bcur!.SetValue("LocalPathW", System.Text.Encoding.Unicode.GetBytes(@"E:\CurrentDownloads\"), RegistryValueKind.Binary);
+        bcur.SetValue("TempPath", @"E:\CurrentTemp", RegistryValueKind.String);
+    }
+    using (var fc = Registry.CurrentUser.OpenSubKey($@"{testBase}\FoldersTree\Music", writable: true))
+        fc!.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(@"E:\CurrentMusic\"), RegistryValueKind.Binary);
+    using (var fc = Registry.CurrentUser.OpenSubKey($@"{testBase}\FoldersTree\Video", writable: true))
+        fc!.SetValue("pathW", System.Text.Encoding.Unicode.GetBytes(@"F:\CurrentVideos\"), RegistryValueKind.Binary);
+    new RegistryStore(testBase).DeleteEntries(new[] { "9101" });
+
+    string fakeAppNew = Path.Combine(Path.GetTempPath(), "idmcleaner_appnew_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(fakeAppNew);
+    var res9 = RestoreService.Restore(zip9, new RestoreOptions
+    {
+        RegistryBasePath = testBase,
+        AppDataIdmFolderOverride = fakeAppNew,
+        Passphrase = null,
+        RemapPathsToCurrent = true,
+    });
+    var store9 = new RegistryStore(testBase);
+    var entries9 = store9.ReadEntries(statusFilter: null);
+    Check("restore remaps main folder to current IDM folder",
+        store9.GetDownloadFolder() == @"E:\CurrentDownloads", store9.GetDownloadFolder() ?? "null");
+    Check("restore remaps temp path to current IDM temp",
+        store9.GetTempPath() == @"E:\CurrentTemp", store9.GetTempPath() ?? "null");
+    Check("restore remaps category folders to current IDM folders",
+        store9.GetCategoryFolder(2) == @"E:\CurrentMusic" && store9.GetCategoryFolder(3) == @"F:\CurrentVideos",
+        $"{store9.GetCategoryFolder(2)} / {store9.GetCategoryFolder(3)}");
+    Check("restore remaps entry final paths onto current category folders",
+        entries9.First(e => e.Id == "9101").ExpectedPath == @"E:\CurrentMusic\song.mp3"
+        && entries9.First(e => e.Id == "9102").ExpectedPath == @"F:\CurrentVideos\movie.mkv",
+        string.Join(";", entries9.Select(e => $"{e.Id}={e.ExpectedPath}")));
+    using (var k9101 = Registry.CurrentUser.OpenSubKey($@"{testBase}\9101"))
+    {
+        string lp = k9101!.GetValue("LocalPath") as string ?? "";
+        Check("restore remaps temp LocalPath to current temp + current user",
+            lp.StartsWith($@"E:\CurrentTemp\DwnlData\{Environment.UserName}\song_9101\"), lp);
+    }
+    Check("restore reports remapped entry count", res9.PathsRemapped == 2, res9.PathsRemapped.ToString());
+    Check("restore used current paths flag", res9.UsedCurrentPaths);
+
+    // With remapping OFF, backup paths are preserved verbatim.
+    var res9b = RestoreService.Restore(zip9, new RestoreOptions
+    {
+        RegistryBasePath = testBase,
+        AppDataIdmFolderOverride = fakeAppNew,
+        Passphrase = null,
+        RemapPathsToCurrent = false,
+    });
+    Check("restore without remap preserves backup paths",
+        new RegistryStore(testBase).GetDownloadFolder() == @"D:\OldDownloads"
+        && !res9b.UsedCurrentPaths);
+
+    try { File.Delete(zip9); Directory.Delete(fakeAppNew, recursive: true); } catch { }
+}
+finally
+{
+    try { Directory.Delete(fakeAppOld, recursive: true); } catch { }
+    try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+}
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
