@@ -1,0 +1,98 @@
+using System.Text.Json;
+
+namespace IdmCleaner.Core;
+
+/// <summary>What the one-click automation is allowed to do on its own.</summary>
+public sealed class AutomationOptions
+{
+    /// <summary>Fix stored paths for files found elsewhere with exact name+size.</summary>
+    public bool FixMovedPaths { get; set; } = true;
+
+    /// <summary>Delete orphan + completed-leftover temp folders (never incomplete ones).</summary>
+    public bool CleanSafeTemp { get; set; } = true;
+
+    /// <summary>Also auto-delete NotFound list entries. OFF by default: needs human review.</summary>
+    public bool DeleteNotFoundEntries { get; set; } = false;
+}
+
+public sealed record AutomationPlan(
+    List<string> FixEntryIds,
+    List<string> DeleteEntryIds,
+    List<TempFolderInfo> TempFoldersToDelete)
+{
+    public bool IsEmpty => FixEntryIds.Count == 0 && DeleteEntryIds.Count == 0 && TempFoldersToDelete.Count == 0;
+    public long TempBytesToFree => TempFoldersToDelete.Sum(t => t.SizeBytes);
+}
+
+/// <summary>
+/// Pure decision logic for one-click automation. Safety rules are hard-coded:
+/// Suspicious entries are NEVER touched automatically (manual confirmation only),
+/// incomplete temp folders are NEVER deleted automatically, and NotFound entries
+/// are only deleted when the user explicitly opted in.
+/// </summary>
+public static class AutomationPlanner
+{
+    public static AutomationPlan Build(
+        IReadOnlyList<(string Id, MatchResult Result)> classified,
+        IReadOnlyList<TempFolderInfo> tempFolders,
+        AutomationOptions options)
+    {
+        var fix = new List<string>();
+        var delete = new List<string>();
+        foreach (var (id, result) in classified)
+        {
+            switch (result.Category)
+            {
+                case MatchCategory.FoundMoved when options.FixMovedPaths:
+                    fix.Add(id);
+                    break;
+                case MatchCategory.NotFound when options.DeleteNotFoundEntries:
+                    delete.Add(id);
+                    break;
+                // Found: nothing to do. Suspicious: manual confirmation only, never automatic.
+            }
+        }
+
+        var temps = options.CleanSafeTemp
+            ? tempFolders.Where(t => t.Category != TempCategory.Incomplete).ToList()
+            : new List<TempFolderInfo>();
+
+        return new AutomationPlan(fix, delete, temps);
+    }
+}
+
+/// <summary>Persisted app preferences (settings.json next to the executable).</summary>
+public sealed class AppSettings
+{
+    /// <summary>UI language code: "en" (default) or "fa".</summary>
+    public string Language { get; set; } = "en";
+    public bool AutoScanOnStart { get; set; } = true;
+    public bool IncludeAllDrives { get; set; } = false;
+    public AutomationOptions Automation { get; set; } = new();
+}
+
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly string _path;
+
+    public SettingsStore(string path) => _path = path;
+
+    public AppSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(_path)) return new AppSettings();
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), JsonOptions)
+                   ?? new AppSettings();
+        }
+        catch { return new AppSettings(); }
+    }
+
+    public void Save(AppSettings settings)
+    {
+        string? dir = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(_path, JsonSerializer.Serialize(settings, JsonOptions));
+    }
+}
