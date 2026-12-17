@@ -13,6 +13,34 @@ public sealed class AutomationOptions
 
     /// <summary>Also auto-delete NotFound list entries. OFF by default: needs human review.</summary>
     public bool DeleteNotFoundEntries { get; set; } = false;
+
+    /// <summary>Auto-create/find IDM categories per source host and assign entries (JDownloader-style packages, inside IDM categories).</summary>
+    public bool AutoGroupBySource { get; set; } = true;
+}
+
+/// <summary>One source package: all entries downloaded from the same host.</summary>
+public sealed record SourceGroup(string Host, List<string> EntryIds);
+
+/// <summary>Groups entries by download source host (Referer/Host fields), like JDownloader packages.</summary>
+public static class SourceGrouper
+{
+    public static List<SourceGroup> GroupByHost(IEnumerable<IdmEntry> entries, int minGroupSize = 2)
+    {
+        var byHost = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            string? host = !string.IsNullOrWhiteSpace(entry.Host) ? entry.Host.Trim().ToLowerInvariant()
+                : (Uri.TryCreate(entry.Url, UriKind.Absolute, out var uri) ? uri.Host.ToLowerInvariant() : null);
+            if (string.IsNullOrWhiteSpace(host)) continue;
+            if (!byHost.TryGetValue(host, out var list)) { list = new List<string>(); byHost[host] = list; }
+            list.Add(entry.Id);
+        }
+        return byHost
+            .Where(kv => kv.Value.Count >= minGroupSize)
+            .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => new SourceGroup(kv.Key, kv.Value))
+            .ToList();
+    }
 }
 
 public sealed record AutomationPlan(

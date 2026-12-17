@@ -17,6 +17,7 @@ Both are the same app, Windows 10/11 x64. UI defaults to English; Persian (فا�
 - **Send links to IDM** from the app (paste/drop/import, queue-only or immediate; COM with CLI fallback)
 - **Real in-IDM categories & queue priority**: assign entries to IDM categories (incl. creating custom ones) and move entries to the front of / remove from IDM's queue — via IDM's own registry structures, always with backups
 - Organize IDM's `DwnlData` temp folder (orphan / completed-leftover / incomplete)
+- Auto-group downloads by source host into IDM categories during smart auto-run (JDownloader-style packages)
 - Restore remaps backup paths onto your **current** IDM folders by default (main, categories, temp, and every entry's stored path), so a backup taken on another machine/layout lands correctly; uncheck to restore backup paths verbatim
 - Smart auto-run with options; built-in guide (F1) and tooltips in English and Persian
 

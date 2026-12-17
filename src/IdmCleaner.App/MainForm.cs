@@ -32,6 +32,7 @@ internal sealed class MainForm : Form
     private CheckBox _optAutoFix = null!;
     private CheckBox _optAutoTemp = null!;
     private CheckBox _optAutoDelete = null!;
+    private CheckBox _optAutoGroup = null!;
     private ComboBox _langCombo = null!;
     private ComboBox _categoryCombo = null!;
     private List<CategoryInfo> _categories = new();
@@ -108,7 +109,7 @@ internal sealed class MainForm : Form
 
     private void BuildUi()
     {
-        var top = new Panel { Dock = DockStyle.Top, Height = 128, Padding = new Padding(10) };
+        var top = new Panel { Dock = DockStyle.Top, Height = 158, Padding = new Padding(10) };
         KeyPreview = true;
         var lblRoot = new Label { Text = Lang.T("lbl_root"), AutoSize = true, Location = new Point(12, 12) };
         _rootText = new TextBox { Location = new Point(150, 8), Width = 560 };
@@ -176,7 +177,7 @@ internal sealed class MainForm : Form
         _filterCombo.SelectedIndexChanged += (_, _) => ApplyFilter();
 
         _progress = new ProgressBar { Location = new Point(695, 46), Width = 230, Height = 20 };
-        _statusLabel = new Label { Location = new Point(12, 104), Width = 1100, AutoSize = false };
+        _statusLabel = new Label { Location = new Point(12, 134), Width = 1100, AutoSize = false };
         top.Controls.AddRange(new Control[] { lblRoot, _rootText, browse, allDrives, tempButton, _scanButton, _autoButton, helpButton, lblFilter, _filterCombo, _progress, _statusLabel });
 
         // Automation options (persisted in settings.json)
@@ -200,6 +201,8 @@ internal sealed class MainForm : Form
         _optAutoFix = MakeOpt(Lang.T("opt_autofix"), 500, 170, _settings.Automation.FixMovedPaths, Lang.T("opt_autofix_tip"));
         _optAutoTemp = MakeOpt(Lang.T("opt_autotemp"), 675, 195, _settings.Automation.CleanSafeTemp, Lang.T("opt_autotemp_tip"));
         _optAutoDelete = MakeOpt(Lang.T("opt_autodelete"), 875, 155, _settings.Automation.DeleteNotFoundEntries, Lang.T("opt_autodelete_tip"));
+        _optAutoGroup = MakeOpt(Lang.T("opt_autogroup"), 150, 320, _settings.Automation.AutoGroupBySource, Lang.T("opt_autogroup_tip"));
+        _optAutoGroup.Location = new Point(150, 106);
 
         // Language selector (default English, Persian supported; restart to apply)
         {
@@ -380,6 +383,7 @@ internal sealed class MainForm : Form
         FixMovedPaths = _optAutoFix.Checked,
         CleanSafeTemp = _optAutoTemp.Checked,
         DeleteNotFoundEntries = _optAutoDelete.Checked,
+        AutoGroupBySource = _optAutoGroup.Checked,
     };
 
     private void SaveSettingsFromUi()
@@ -442,7 +446,30 @@ internal sealed class MainForm : Form
             var plan = AutomationPlanner.Build(
                 _allRows.Select(r => (r.Entry.Id, r.Result)).ToList(), temps, options);
 
-            if (plan.IsEmpty)
+            // JDownloader-style packages: group by source host into IDM categories.
+            var groupAssignments = new List<(SourceGroup Group, string Folder, string Mask)>();
+            if (options.AutoGroupBySource)
+            {
+                var deleteSet = plan.DeleteEntryIds.ToHashSet();
+                foreach (var group in SourceGrouper.GroupByHost(_allRows.Select(r => r.Entry)))
+                {
+                    var keptIds = group.EntryIds.Where(id => !deleteSet.Contains(id)).ToList();
+                    if (keptIds.Count < 2) continue;
+                    var firstRow = _allRows.First(r => r.Entry.Id == group.EntryIds[0]);
+                    string folder = (firstRow.Entry.CategoryId != null
+                            ? _store.GetCategoryFolder(firstRow.Entry.CategoryId.Value) : null)
+                        ?? _store.GetDownloadFolder() ?? "";
+                    var exts = keptIds
+                        .Select(id => Path.GetExtension(_allRows.First(r => r.Entry.Id == id).Entry.DisplayName).TrimStart('.'))
+                        .Where(e => !string.IsNullOrWhiteSpace(e))
+                        .Distinct(StringComparer.OrdinalIgnoreCase);
+                    string mask = exts.Any() ? string.Join(" ", exts) : "*";
+                    groupAssignments.Add((new SourceGroup(group.Host, keptIds), folder, mask));
+                }
+            }
+            int groupedEntryCount = groupAssignments.Sum(g => g.Group.EntryIds.Count);
+
+            if (plan.IsEmpty && groupAssignments.Count == 0)
             {
                 MessageBox.Show(this, Lang.T("auto_nothing"));
                 return;
@@ -452,6 +479,8 @@ internal sealed class MainForm : Form
                 plan.FixEntryIds.Count, plan.DeleteEntryIds.Count,
                 options.DeleteNotFoundEntries ? "" : Lang.T("auto_del_disabled"),
                 plan.TempFoldersToDelete.Count, Math.Round(plan.TempBytesToFree / 1024d / 1024d));
+            if (groupAssignments.Count > 0)
+                summary += "\n" + Lang.F("auto_group_line", groupAssignments.Count, groupedEntryCount);
             if (MessageBox.Show(this, summary, Lang.T("auto_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
@@ -461,7 +490,8 @@ internal sealed class MainForm : Form
             File.WriteAllLines(Path.Combine(backupDir, "temp_folders_deleted.txt"),
                 plan.TempFoldersToDelete.Select(t => $"{t.FolderPath}\t{t.SizeBytes}"));
 
-            var affected = plan.FixEntryIds.Concat(plan.DeleteEntryIds).Distinct().ToList();
+            var affected = plan.FixEntryIds.Concat(plan.DeleteEntryIds)
+                .Concat(groupAssignments.SelectMany(g => g.Group.EntryIds)).Distinct().ToList();
             if (affected.Count > 0)
             {
                 try
@@ -494,6 +524,14 @@ internal sealed class MainForm : Form
                 row.Selected = false;
                 report.Add($"FIX\t{id}\t{row.Result.MatchedPath}");
             }
+
+            foreach (var (group, folder, mask) in groupAssignments)
+            {
+                int catId = _store.CreateOrGetCategoryByName(group.Host, folder, mask);
+                foreach (string gid in group.EntryIds) _store.SetCategory(gid, catId);
+                report.Add($"GROUP\t{group.Host}\tcat={catId}\t{string.Join(",", group.EntryIds)}");
+            }
+            if (groupAssignments.Count > 0) RefreshCategories();
 
             if (plan.DeleteEntryIds.Count > 0)
             {
@@ -531,8 +569,10 @@ internal sealed class MainForm : Form
             if (_relaunchCheck.Checked)
                 IdmProcess.StartDefault(_store.GetIdmExePath());
 
-            MessageBox.Show(this,
-                Lang.F("auto_done_body", plan.FixEntryIds.Count, plan.DeleteEntryIds.Count, tempDeleted, Math.Round(tempBytes / 1024d / 1024d), backupDir),
+            string doneBody = Lang.F("auto_done_body", plan.FixEntryIds.Count, plan.DeleteEntryIds.Count, tempDeleted, Math.Round(tempBytes / 1024d / 1024d), backupDir);
+            if (groupAssignments.Count > 0)
+                doneBody += "\n" + Lang.F("auto_group_line", groupAssignments.Count, groupedEntryCount);
+            MessageBox.Show(this, doneBody,
                 Lang.T("auto_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)

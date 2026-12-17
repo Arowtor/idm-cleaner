@@ -47,6 +47,9 @@ internal static class Lang
         ["opt_autofix"] = "Auto-fix safe paths",
         ["opt_autotemp"] = "Auto-clean safe temp",
         ["opt_autodelete"] = "Auto-delete missing",
+        ["opt_autogroup"] = "Auto-group by source (IDM categories)",
+        ["opt_autogroup_tip"] = "In auto-run: downloads from the same host are grouped into an IDM category (created if needed) — JDownloader-style packages, visible inside IDM.",
+        ["auto_group_line"] = "Auto-group by source: {0} groups, {1} entries assigned to IDM categories",
         ["opt_autoscan_tip"] = "Start scanning automatically when the app opens.",
         ["opt_alldrives_tip"] = "Every scan also walks all fixed drives (more complete, slower).",
         ["opt_autofix_tip"] = "In auto-run: fix stored paths of blue (elsewhere) records whose file matched exactly by name and size.",
@@ -274,7 +277,7 @@ The green 'Smart auto-run' button does all safe work itself:
 1) Fixes paths of blue records (exact name+size match).
 2) Deletes safe temp folders (orphan + completed leftover) — if that option is on.
 3) Deletes NotFound records — only if you enabled 'Auto-delete missing' (off by default, because some grabber records' real file names differ).
-Suspicious entries are never touched automatically; they need your manual confirmation.
+Downloads can also be auto-grouped by source host into IDM categories when that option is on. Suspicious entries are never touched automatically; they need your manual confirmation.
 Before any change a backup is taken and a summary is shown for confirmation.
 
 What is IDM's temp folder (DwnlData)?
@@ -328,6 +331,9 @@ Safety notes
         ["opt_autofix"] = "اصلاح خودکار مسیرهای مطمئن",
         ["opt_autotemp"] = "پاک‌سازی خودکار پوشه موقت امن",
         ["opt_autodelete"] = "حذف خودکار ناموجودها",
+        ["opt_autogroup"] = "گروه‌بندی خودکار بر اساس منبع (دسته‌های IDM)",
+        ["opt_autogroup_tip"] = "در اجرای خودکار: دانلودهای هم‌سایت در یک دسته IDM گروه‌بندی می‌شوند (در صورت نیاز دسته ساخته می‌شود) — مثل پکیج‌های JDownloader، و داخل IDM دیده می‌شوند.",
+        ["auto_group_line"] = "گروه‌بندی خودکار بر اساس منبع: {0} گروه، {1} رکورد در دسته‌های IDM قرار گرفت",
         ["opt_autoscan_tip"] = "با باز شدن برنامه، اسکن به‌صورت خودکار شروع می‌شود.",
         ["opt_alldrives_tip"] = "در هر اسکن، همه درایوهای ثابت هم گردانده می‌شوند (کامل‌تر، کندتر).",
         ["opt_autofix_tip"] = "در اجرای خودکار: مسیر رکوردهای آبی (یافت‌شده با اسم و حجم دقیق) داخل IDM اصلاح می‌شود.",
@@ -555,7 +561,7 @@ Safety notes
 ۱) اصلاح مسیر رکوردهای آبی (فایل با اسم و حجم دقیق پیدا شده).
 ۲) پاک‌کردن پوشه‌های موقت امن (یتیم و باقی‌مانده تکمیل‌شده) — اگر گزینه‌اش روشن باشد.
 ۳) حذف رکوردهای ناموجود — فقط اگر شما گزینه «حذف خودکار ناموجودها» را فعال کرده باشید (پیش‌فرض خاموش است، چون بعضی رکوردهای Grabber اسم واقعی فایلشان فرق دارد).
-مورد مشکوک هیچ‌وقت خودکار دست نمی‌خورد؛ فقط با تأیید دستی شما اصلاح می‌شود.
+دانلودها همچنین می‌توانند با فعال بودن گزینه مربوطه، بر اساس سایت مبدأ به‌صورت خودکار در دسته‌های IDM گروه‌بندی شوند. مورد مشکوک هیچ‌وقت خودکار دست نمی‌خورد؛ فقط با تأیید دستی شما اصلاح می‌شود.
 قبل از هر تغییر، از رکوردهای درگیر بکاپ گرفته می‌شود و خلاصه کار در dialogs نشان داده می‌شود.
 
 پوشه موقت IDM (DwnlData) چیست؟

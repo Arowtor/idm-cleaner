@@ -270,6 +270,22 @@ public sealed class RegistryStore
         return nextId;
     }
 
+    /// <summary>Returns the ID of the named category, creating it first when missing (idempotent by name).</summary>
+    public int CreateOrGetCategoryByName(string name, string folderPath, string mask)
+    {
+        using var tree = Registry.CurrentUser.OpenSubKey(_basePath + @"\FoldersTree");
+        if (tree != null)
+        {
+            foreach (var existing in tree.GetSubKeyNames())
+            {
+                if (!existing.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+                using var k = tree.OpenSubKey(existing);
+                if (k?.GetValue("ID") is int id) return id;
+            }
+        }
+        return CreateCategory(name, folderPath, mask);
+    }
+
     /// <summary>Assigns an entry to a category (it then appears under that category inside IDM).</summary>
     public void SetCategory(string id, int categoryId)
     {

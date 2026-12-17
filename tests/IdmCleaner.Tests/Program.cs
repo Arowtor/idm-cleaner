@@ -589,5 +589,40 @@ finally
     try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
 }
 
+// ---------- Task 10: auto-group by source host into IDM categories ----------
+
+var groupEntries = new List<IdmEntry>
+{
+    new() { Id = "1", Host = "Files.Example.com", FileNameRaw = "a.mp3" },
+    new() { Id = "2", Host = "files.example.com", FileNameRaw = "b.mp3" },
+    new() { Id = "3", Host = "cdn.other.net", FileNameRaw = "c.mkv" },
+    new() { Id = "4", Host = "cdn.other.net", FileNameRaw = "d.mkv" },
+    new() { Id = "5", Host = "cdn.other.net", FileNameRaw = "e.mkv" },
+    new() { Id = "6", Host = "single.example.org", FileNameRaw = "solo.zip" },
+    new() { Id = "7", Host = null, Url = "https://manual.example.net/x.rar", FileNameRaw = "x.rar" },
+    new() { Id = "8", Host = null, Url = "https://manual.example.net/y.rar", FileNameRaw = "y.rar" },
+};
+var sourceGroups = SourceGrouper.GroupByHost(groupEntries);
+Check("auto-group merges hosts case-insensitively and skips singletons",
+    sourceGroups.Count == 3
+    && sourceGroups[0].Host == "cdn.other.net" && sourceGroups[0].EntryIds.Count == 3
+    && sourceGroups.Any(g => g.Host == "files.example.com" && g.EntryIds.SequenceEqual(new[] { "1", "2" }))
+    && sourceGroups.Any(g => g.Host == "manual.example.net" && g.EntryIds.Count == 2),
+    string.Join(";", sourceGroups.Select(g => $"{g.Host}=[{string.Join(",", g.EntryIds)}]")));
+Check("automation auto-group option defaults on", new AutomationOptions().AutoGroupBySource);
+
+try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+try
+{
+    var store10 = new RegistryStore(testBase);
+    int first = store10.CreateOrGetCategoryByName("files.example.com", @"D:\Downloads\", "mp3");
+    int again = store10.CreateOrGetCategoryByName("FILES.EXAMPLE.COM", @"D:\Other\", "zip");
+    Check("create-or-get category is idempotent by name", first == again && first >= 100, $"{first}/{again}");
+}
+finally
+{
+    try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
+}
+
 Console.WriteLine($"\n{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
