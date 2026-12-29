@@ -609,7 +609,7 @@ Check("auto-group merges hosts case-insensitively and skips singletons",
     && sourceGroups.Any(g => g.Host == "files.example.com" && g.EntryIds.SequenceEqual(new[] { "1", "2" }))
     && sourceGroups.Any(g => g.Host == "manual.example.net" && g.EntryIds.Count == 2),
     string.Join(";", sourceGroups.Select(g => $"{g.Host}=[{string.Join(",", g.EntryIds)}]")));
-Check("automation auto-group option defaults on", new AutomationOptions().AutoGroupBySource);
+Check("automation auto-group option defaults OFF (opt-in; avoids polluting IDM categories)", !new AutomationOptions().AutoGroupBySource);
 
 try { Registry.CurrentUser.DeleteSubKeyTree(testBase, throwOnMissingSubKey: false); } catch { }
 try

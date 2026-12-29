@@ -14,8 +14,8 @@ public sealed class AutomationOptions
     /// <summary>Also auto-delete NotFound list entries. OFF by default: needs human review.</summary>
     public bool DeleteNotFoundEntries { get; set; } = false;
 
-    /// <summary>Auto-create/find IDM categories per source host and assign entries (JDownloader-style packages, inside IDM categories).</summary>
-    public bool AutoGroupBySource { get; set; } = true;
+    /// <summary>Auto-create/find IDM categories per source host and assign entries (JDownloader-style packages, inside IDM categories). OFF by default: it creates many host categories in IDM, so it is opt-in only.</summary>
+    public bool AutoGroupBySource { get; set; } = false;
 }
 
 /// <summary>One source package: all entries downloaded from the same host.</summary>
